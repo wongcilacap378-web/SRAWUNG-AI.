@@ -29,19 +29,27 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private var recorder: MediaRecorder? = null
     private var recordingFile: File? = null
+    private var recording by mutableStateOf(false)
+    private var status by mutableStateOf("Siap memulai rapat")
+    private var latest by mutableStateOf("Belum ada rekaman")
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) startLocalRecording()
+            if (granted) {
+                if (startLocalRecording()) {
+                    recording = true
+                    status = "Sedang merekam"
+                } else {
+                    status = "Gagal memulai rekaman. Periksa izin mikrofon dan ruang penyimpanan."
+                }
+            } else {
+                status = "Izin mikrofon belum diberikan"
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var recording by remember { mutableStateOf(false) }
-            var status by remember { mutableStateOf("Siap memulai rapat") }
-            var latest by remember { mutableStateOf("Belum ada rekaman") }
-
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = Color(0xFF087F5B),
                 secondary = Color(0xFF20A67A),
@@ -75,9 +83,12 @@ class MainActivity : ComponentActivity() {
                                             if (ContextCompat.checkSelfPermission(
                                                 this@MainActivity, Manifest.permission.RECORD_AUDIO
                                             ) == PackageManager.PERMISSION_GRANTED) {
-                                                startLocalRecording()
-                                                status = "Sedang merekam"
-                                                recording = true
+                                                if (startLocalRecording()) {
+                                                    status = "Sedang merekam"
+                                                    recording = true
+                                                } else {
+                                                    status = "Gagal memulai rekaman. Periksa mikrofon dan penyimpanan."
+                                                }
                                             } else {
                                                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                                 status = "Izinkan mikrofon untuk mulai merekam"
@@ -124,8 +135,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startLocalRecording() {
-        try {
+    private fun startLocalRecording(): Boolean {
+        return try {
             val dir = File(filesDir, "recordings").apply { mkdirs() }
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             recordingFile = File(dir, "Rapat_$stamp.m4a")
@@ -139,9 +150,13 @@ class MainActivity : ComponentActivity() {
                 prepare()
                 start()
             }
+            true
         } catch (e: Exception) {
             recorder?.release()
             recorder = null
+            recordingFile?.delete()
+            recordingFile = null
+            false
         }
     }
 
@@ -149,6 +164,7 @@ class MainActivity : ComponentActivity() {
         try { recorder?.stop() } catch (_: Exception) { }
         recorder?.release()
         recorder = null
+        recording = false
     }
 
     override fun onDestroy() {
