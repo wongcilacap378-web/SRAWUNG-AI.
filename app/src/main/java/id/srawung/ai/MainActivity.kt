@@ -3,6 +3,8 @@ package id.srawung.ai
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
+import android.net.Uri
+import androidx.core.content.FileProvider
 import android.os.Bundle
 import android.content.Intent
 import androidx.activity.ComponentActivity
@@ -16,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -131,6 +134,9 @@ class MainActivity : ComponentActivity() {
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = Color(0xFF63736B))
                                             }
+                                            IconButton(onClick = { shareRecording(file) }) {
+                                                Icon(Icons.Default.Share, contentDescription = "Bagikan")
+                                            }
                                             IconButton(onClick = { playRecording(file) }) {
                                                 Icon(Icons.Default.PlayArrow, contentDescription = "Putar")
                                             }
@@ -188,6 +194,20 @@ class MainActivity : ComponentActivity() {
             }
         } catch (_: Exception) {
             status = "Rekaman tidak dapat diputar"
+        }
+    }
+
+    private fun shareRecording(file: File) {
+        try {
+            val uri: Uri = FileProvider.getUriForFile(this, packageName + ".fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "audio/mp4"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "Bagikan rekaman"))
+        } catch (_: Exception) {
+            status = "Rekaman tidak dapat dibagikan"
         }
     }
 
