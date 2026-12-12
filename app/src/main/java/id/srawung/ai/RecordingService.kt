@@ -37,13 +37,14 @@ class RecordingService : Service() {
         return START_NOT_STICKY
     }
 
+    @Suppress("DEPRECATION")
     private fun startRecording() {
         try {
             val dir = File(filesDir, "recordings").apply { mkdirs() }
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             output = File(dir, "Rapat_$stamp.m4a")
             recorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+                MediaRecorder(this) else MediaRecorder()).apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
