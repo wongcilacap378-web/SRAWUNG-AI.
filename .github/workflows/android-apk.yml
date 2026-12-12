@@ -31,8 +31,19 @@ jobs:
           curl -L https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /opt
           echo "/opt/gradle-8.7/bin" >> "$GITHUB_PATH"
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build debug APK with dependency retry
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4 5; do
+            echo "Gradle build attempt $attempt"
+            if gradle --no-daemon --refresh-dependencies assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
       - name: Publish direct APK download
         uses: softprops/action-gh-release@v2
         with:
