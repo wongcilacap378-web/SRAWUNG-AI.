@@ -2,8 +2,8 @@ package id.srawung.ai
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.media.MediaRecorder
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +27,6 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-    private var recorder: MediaRecorder? = null
     private var recordingFile: File? = null
     private var recording by mutableStateOf(false)
     private var status by mutableStateOf("Siap memulai rapat")
@@ -36,7 +35,7 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
-                if (startLocalRecording()) {
+                if (startRecordingService()) {
                     recording = true
                     status = "Sedang merekam"
                 } else {
@@ -83,7 +82,7 @@ class MainActivity : ComponentActivity() {
                                             if (ContextCompat.checkSelfPermission(
                                                 this@MainActivity, Manifest.permission.RECORD_AUDIO
                                             ) == PackageManager.PERMISSION_GRANTED) {
-                                                if (startLocalRecording()) {
+                                                if (startRecordingService()) {
                                                     status = "Sedang merekam"
                                                     recording = true
                                                 } else {
@@ -94,7 +93,7 @@ class MainActivity : ComponentActivity() {
                                                 status = "Izinkan mikrofon untuk mulai merekam"
                                             }
                                         } else {
-                                            stopLocalRecording()
+                                            stopRecordingService()
                                             recording = false
                                             status = "Rekaman tersimpan"
                                             latest = recordingFile?.name ?: "Rekaman tersimpan"
@@ -135,41 +134,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startLocalRecording(): Boolean {
+    private fun startRecordingService(): Boolean {
         return try {
-            val dir = File(filesDir, "recordings").apply { mkdirs() }
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            recordingFile = File(dir, "Rapat_$stamp.m4a")
-            recorder = MediaRecorder(this).apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setAudioEncodingBitRate(128000)
-                setAudioSamplingRate(44100)
-                setOutputFile(recordingFile!!.absolutePath)
-                prepare()
-                start()
-            }
+            val intent = Intent(this, RecordingService::class.java).setAction(RecordingService.ACTION_START)
+            ContextCompat.startForegroundService(this, intent)
             true
-        } catch (e: Exception) {
-            recorder?.release()
-            recorder = null
-            recordingFile?.delete()
-            recordingFile = null
+        } catch (_: Exception) {
             false
         }
     }
 
-    private fun stopLocalRecording() {
-        try { recorder?.stop() } catch (_: Exception) { }
-        recorder?.release()
-        recorder = null
+    private fun stopRecordingService() {
+        val intent = Intent(this, RecordingService::class.java).setAction(RecordingService.ACTION_STOP)
+        startService(intent)
         recording = false
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // Do not silently stop a valid recording here; background recording service
-        // will be added and tested in the next development stage.
+        // The foreground service owns the recording lifecycle.
     }
 }
